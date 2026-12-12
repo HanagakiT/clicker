@@ -1,10 +1,10 @@
 const SUPABASE_URL = 'https://gsznugjqimoncascpczt.supabase.co';
 const SUPABASE_ANON_KEY = 'sb_publishable_SJd7YxlBOY5K2SxnnWchwA_33mCcaIx';
 
-const statusEl = document.getElementById('status');
+const statusAuthEl = document.getElementById('authStatus');
 
 if (!window.supabase) {
-  statusEl.textContent = 'Не загрузился Supabase CDN';
+  statusAuthEl.textContent = 'Не загрузился Supabase CDN';
   throw new Error('Supabase CDN not loaded');
 }
 
@@ -12,36 +12,94 @@ if (
   SUPABASE_URL.includes('YOUR_PROJECT') ||
   SUPABASE_ANON_KEY.includes('YOUR_ANON_KEY')
 ) {
-  statusEl.textContent = 'Вставь SUPABASE_URL и SUPABASE_ANON_KEY в app.js';
+  statusAuthEl.textContent = 'Вставь SUPABASE_URL и SUPABASE_ANON_KEY в app.js';
   throw new Error('Supabase config is empty');
 }
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-const scoreEl = document.getElementById('score');
-const clickBtn = document.getElementById('clickBtn');
-const saveBtn = document.getElementById('saveBtn');
-const nameForm = document.getElementById('nameForm');
-const nameInput = document.getElementById('nameInput');
-const topEl = document.getElementById('top');
+const $ = (id) => document.getElementById(id);
+
+const authScreen = $('authScreen');
+const gameScreen = $('gameScreen');
+const authForm = $('authForm');
+const authTitle = $('authTitle');
+const authSubmit = $('authSubmit');
+const authToggle = $('authToggle');
+const emailInput = $('emailInput');
+const passwordInput = $('passwordInput');
+
+const scoreEl = $('score');
+const playerNameEl = $('playerName');
+const statPower = $('statPower');
+const statAuto = $('statAuto');
+const statCrit = $('statCrit');
+const statTotal = $('statTotal');
+const clickBtn = $('clickBtn');
+const floatLayer = $('floatLayer');
+const saveBtn = $('saveBtn');
+const nameForm = $('nameForm');
+const nameInput = $('nameInput');
+const resetBtn = $('resetBtn');
+const logoutBtn = $('logoutBtn');
+const shopList = $('shopList');
+const achList = $('achList');
+const topList = $('topList');
+const toasts = $('toasts');
+
+const UPGRADES = [
+  {
+    id: 'click',
+    field: 'upg_click',
+    name: 'Сила клика',
+    desc: '+1 к силе клика',
+    base: 15,
+    growth: 1.6,
+    max: null,
+  },
+  {
+    id: 'auto',
+    field: 'upg_auto',
+    name: 'Автокликер',
+    desc: '+1 клик в секунду автоматически',
+    base: 50,
+    growth: 1.7,
+    max: null,
+  },
+  {
+    id: 'crit',
+    field: 'upg_crit',
+    name: 'Критический шанс',
+    desc: '+2% шанс крита x10 (макс 50%)',
+    base: 200,
+    growth: 1.9,
+    max: 25,
+  },
+];
+
+const ACHIEVEMENTS = [
+  { id: 'click_1', name: 'Первый клик', desc: 'Сделай первый клик', test: (s) => s.total >= 1 },
+  { id: 'click_100', name: 'Сотка', desc: '100 кликов всего', test: (s) => s.total >= 100 },
+  { id: 'click_1000', name: 'Тысяча', desc: '1000 кликов всего', test: (s) => s.total >= 1000 },
+  { id: 'click_10000', name: 'Маньяк кликов', desc: '10 000 кликов всего', test: (s) => s.total >= 10000 },
+  { id: 'balance_1000', name: 'Тысячник', desc: 'Накопи 1000 на балансе', test: (s) => s.clicks >= 1000 },
+  { id: 'balance_100000', name: 'Магнат', desc: 'Накопи 100 000 на балансе', test: (s) => s.clicks >= 100000 },
+  { id: 'auto_10', name: 'Армия ботов', desc: '10 автокликов в секунду', test: (s) => s.auto >= 10 },
+  { id: 'crit_first', name: 'Крит!', desc: 'Купи критический шанс', test: (s) => s.upg_crit >= 1 },
+  { id: 'shop_5', name: 'Шопоголик', desc: 'Купи 5 улучшений', test: (s) => s.upg_click + s.upg_auto + s.upg_crit >= 5 },
+];
 
 let user = null;
-let serverClicks = 0;
-let pending = 0;
-let flushing = false;
-let flushTimer = null;
+let game = null;
+let authMode = 'login';
+let autoAcc = 0;
+let saving = false;
+let tickTimer = null;
+let saveTimer = null;
+let topTimer = null;
 
-function pendingKey(userId) {
-  return `github_clicker_pending:${userId}`;
-}
-
-function setStatus(text, isError = false) {
-  statusEl.textContent = text;
-  statusEl.className = isError ? 'status error' : 'status';
-}
-
-function render() {
-  scoreEl.textContent = serverClicks + pending;
+function fmt(n) {
+  return Math.floor(n).toLocaleString('ru-RU');
 }
 
 function escapeHtml(value) {
@@ -52,86 +110,174 @@ function escapeHtml(value) {
     .replaceAll('"', '&quot;');
 }
 
-function readStoredPending(userId) {
-  const raw = localStorage.getItem(pendingKey(userId));
-  const value = Number(raw || '0');
-  return Number.isFinite(value) && value > 0 ? value : 0;
+function cost(u, count) {
+  return Math.floor(u.base * Math.pow(u.growth, count));
 }
 
-function writeStoredPending(value) {
-  if (!user) return;
-
-  pending = Math.max(0, value);
-  localStorage.setItem(pendingKey(user.id), String(pending));
+function derived() {
+  return {
+    clickPower: 1 + game.upg_click,
+    autoPower: game.upg_auto,
+    critPercent: Math.min(50, game.upg_crit * 2),
+  };
 }
 
-async function ensureAuth() {
-  const { data, error } = await db.auth.getSession();
-
-  if (error) {
-    throw new Error(`Не удалось получить сессию: ${error.message}`);
-  }
-
-  if (data.session?.user) {
-    user = data.session.user;
-    return;
-  }
-
-  const { data: anonData, error: anonError } = await db.auth.signInAnonymously();
-
-  if (anonError) {
-    throw new Error(
-      `Не получилось войти анонимно. Включи Anonymous в Supabase. ${anonError.message}`
-    );
-  }
-
-  user = anonData.user;
+function toast(text, isError = false) {
+  const el = document.createElement('div');
+  el.className = 'toast' + (isError ? ' error' : '');
+  el.textContent = text;
+  toasts.appendChild(el);
+  setTimeout(() => el.remove(), 4000);
 }
 
-async function loadProfile() {
-  const { data, error } = await db
-    .from('clicker_profiles')
-    .select('name, clicks')
-    .eq('id', user.id)
-    .maybeSingle();
+function setAuthStatus(text, isError = false) {
+  statusAuthEl.textContent = text;
+  statusAuthEl.className = isError ? 'status error' : 'status';
+}
 
-  if (error) {
-    throw new Error(`Не удалось загрузить профиль: ${error.message}`);
+function showAuth() {
+  authScreen.hidden = false;
+  gameScreen.hidden = true;
+}
+
+function showGame() {
+  authScreen.hidden = true;
+  gameScreen.hidden = false;
+}
+
+function setAuthMode(mode) {
+  authMode = mode;
+  authTitle.textContent = mode === 'login' ? 'Вход в игру' : 'Регистрация';
+  authSubmit.textContent = mode === 'login' ? 'Войти' : 'Создать аккаунт';
+  authToggle.textContent =
+    mode === 'login' ? 'Нет аккаунта? Регистрация' : 'Уже есть аккаунт? Вход';
+  setAuthStatus('');
+}
+
+/* ---------- AUTH ---------- */
+
+authToggle.addEventListener('click', () => {
+  setAuthMode(authMode === 'login' ? 'register' : 'login');
+});
+
+authForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+
+  const email = emailInput.value.trim();
+  const password = passwordInput.value;
+
+  setAuthStatus('Подожди...');
+
+  try {
+    if (authMode === 'login') {
+      const { error } = await db.auth.signInWithPassword({ email, password });
+      if (error) throw error;
+      setAuthStatus('');
+    } else {
+      const { data, error } = await db.auth.signUp({ email, password });
+      if (error) throw error;
+
+      if (!data.session) {
+        setAuthStatus('Аккаунт создан. Подтверди почту и войди.');
+        setAuthMode('login');
+      }
+    }
+  } catch (error) {
+    setAuthStatus(error.message || 'Ошибка входа', true);
   }
+});
 
-  serverClicks = Number(data?.clicks || 0);
+logoutBtn.addEventListener('click', async () => {
+  await saveGame();
+  await db.auth.signOut();
+});
 
-  if (data?.name) {
-    nameInput.value = data.name;
-  } else {
-    nameInput.value = 'Игрок';
+/* ---------- РЕНДЕР ---------- */
+
+function renderScore() {
+  const d = derived();
+  scoreEl.textContent = fmt(game.clicks);
+  statPower.textContent = '+' + fmt(d.clickPower);
+  statAuto.textContent = fmt(d.autoPower) + '/сек';
+  statCrit.textContent = d.critPercent + '%';
+  statTotal.textContent = fmt(game.total);
+  playerNameEl.textContent = game.name;
+}
+
+function buildShop() {
+  shopList.innerHTML = '';
+
+  for (const u of UPGRADES) {
+    const item = document.createElement('div');
+    item.className = 'shop-item';
+    item.innerHTML = `
+      <div class="shop-info">
+        <b>${u.name}</b>
+        <small>${u.desc}</small>
+        <small id="count-${u.id}">Куплено: 0</small>
+      </div>
+      <button id="buy-${u.id}">Купить</button>
+    `;
+    shopList.appendChild(item);
+    item.querySelector('button').addEventListener('click', () => buy(u.id));
   }
+}
 
-  pending = readStoredPending(user.id);
-  render();
+function renderShop() {
+  for (const u of UPGRADES) {
+    const count = game[u.field];
+    const btn = $('buy-' + u.id);
+    const cnt = $('count-' + u.id);
 
-  if (pending > 0) {
-    scheduleFlush();
+    cnt.textContent = 'Куплено: ' + count + (u.max ? ' / ' + u.max : '');
+
+    if (u.max && count >= u.max) {
+      btn.textContent = 'Максимум';
+      btn.disabled = true;
+    } else {
+      const price = cost(u, count);
+      btn.textContent = fmt(price) + ' кликов';
+      btn.disabled = Math.floor(game.clicks) < price;
+    }
   }
+}
+
+function renderAchievements() {
+  achList.innerHTML = '';
+
+  for (const a of ACHIEVEMENTS) {
+    const unlocked = game.achievements.includes(a.id);
+    const el = document.createElement('div');
+    el.className = 'ach' + (unlocked ? ' unlocked' : '');
+    el.innerHTML = `
+      <b>${unlocked ? '🏆' : '🔒'} ${escapeHtml(a.name)}</b>
+      <small>${escapeHtml(a.desc)}</small>
+    `;
+    achList.appendChild(el);
+  }
+}
+
+function renderAll() {
+  renderScore();
+  renderShop();
+  renderAchievements();
 }
 
 async function loadTop() {
   try {
     const { data, error } = await db
-      .from('clicker_profiles')
-      .select('name, clicks')
-      .gt('clicks', 0)
-      .order('clicks', { ascending: false })
+      .from('game_profiles')
+      .select('name, total_clicks')
+      .gt('total_clicks', 0)
+      .order('total_clicks', { ascending: false })
       .limit(10);
 
-    if (error) {
-      throw error;
-    }
+    if (error) throw error;
 
-    topEl.innerHTML = '';
+    topList.innerHTML = '';
 
     if (!data || data.length === 0) {
-      topEl.innerHTML = '<div class="empty">Пока пусто. Кликни первым.</div>';
+      topList.innerHTML = '<div class="empty">Пока пусто. Кликни первым.</div>';
       return;
     }
 
@@ -140,120 +286,317 @@ async function loadTop() {
       item.className = 'top-item';
       item.innerHTML = `
         <span>${index + 1}. ${escapeHtml(row.name || 'Игрок')}</span>
-        <b>${Number(row.clicks || 0)}</b>
+        <b>${fmt(Number(row.total_clicks || 0))}</b>
       `;
-      topEl.appendChild(item);
+      topList.appendChild(item);
     });
   } catch (error) {
     console.error('Top error:', error.message);
   }
 }
 
-function scheduleFlush() {
-  if (flushTimer) return;
-  flushTimer = setTimeout(flush, 700);
+/* ---------- ИГРА ---------- */
+
+function spawnFloat(text, crit) {
+  const el = document.createElement('div');
+  el.className = 'float-num' + (crit ? ' crit' : '');
+  el.textContent = crit ? text + ' КРИТ!' : text;
+  el.style.left = 15 + Math.random() * 70 + '%';
+  floatLayer.appendChild(el);
+  setTimeout(() => el.remove(), 900);
 }
 
-async function flush() {
-  if (flushing || !user) return;
+function doClick() {
+  if (!game) return;
 
-  if (pending <= 0) {
-    flushTimer = null;
+  const d = derived();
+  let gain = d.clickPower;
+  const crit = Math.random() * 100 < d.critPercent;
+
+  if (crit) gain *= 10;
+
+  game.clicks += gain;
+  game.total += gain;
+
+  spawnFloat('+' + fmt(gain), crit);
+  renderScore();
+  renderShop();
+  checkAchievements();
+}
+
+clickBtn.addEventListener('click', doClick);
+
+document.addEventListener('keydown', (event) => {
+  if (event.code !== 'Space') return;
+
+  const tag = (event.target.tagName || '').toLowerCase();
+  if (tag === 'input' || tag === 'button' || tag === 'textarea') return;
+  if (!game || gameScreen.hidden) return;
+
+  event.preventDefault();
+  doClick();
+});
+
+function buy(id) {
+  if (!game) return;
+
+  const u = UPGRADES.find((x) => x.id === id);
+  if (!u) return;
+
+  const count = game[u.field];
+
+  if (u.max && count >= u.max) return;
+
+  const price = cost(u, count);
+
+  if (Math.floor(game.clicks) < price) {
+    toast('Не хватает кликов', true);
     return;
   }
 
-  flushing = true;
-  setStatus('Сохраняю...');
+  game.clicks -= price;
+  game[u.field] = count + 1;
 
-  try {
-    while (pending > 0) {
-      const amount = Math.min(pending, 100000);
+  renderAll();
+  checkAchievements();
+  saveGame();
+}
 
-      writeStoredPending(pending - amount);
-      render();
+function checkAchievements(notify = true) {
+  if (!game) return;
 
-      const { data, error } = await db.rpc('increment_clicks', {
-        p_amount: amount,
-      });
+  const stats = {
+    clicks: game.clicks,
+    total: game.total,
+    auto: game.upg_auto,
+    upg_click: game.upg_click,
+    upg_auto: game.upg_auto,
+    upg_crit: game.upg_crit,
+  };
 
-      if (error) {
-        throw { error, amount };
-      }
+  let changed = false;
 
-      if (data != null) {
-        serverClicks = Number(data);
-      } else {
-        serverClicks += amount;
-      }
+  for (const a of ACHIEVEMENTS) {
+    if (!game.achievements.includes(a.id) && a.test(stats)) {
+      game.achievements.push(a.id);
+      changed = true;
+      if (notify) toast('🏆 Ачивка: ' + a.name);
     }
+  }
 
-    setStatus('Сохранено');
-    await loadTop();
-  } catch (e) {
-    const failedAmount = e.amount || 0;
-    writeStoredPending(pending + failedAmount);
-    setStatus(e.error?.message || e.message || 'Не удалось сохранить клики', true);
-  } finally {
-    flushing = false;
-    flushTimer = null;
-    render();
+  if (changed) renderAchievements();
+}
 
-    if (pending > 0) {
-      scheduleFlush();
-    }
+/* ---------- СОХРАНЕНИЕ ---------- */
+
+async function saveGame(silent = true) {
+  if (!user || !game || saving) return;
+
+  saving = true;
+
+  const d = derived();
+
+  const payload = {
+    clicks: Math.floor(game.clicks),
+    total_clicks: Math.floor(game.total),
+    click_power: d.clickPower,
+    auto_power: d.autoPower,
+    crit_percent: d.critPercent,
+    upg_click: game.upg_click,
+    upg_auto: game.upg_auto,
+    upg_crit: game.upg_crit,
+    achievements: game.achievements,
+    last_seen: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+
+  const { error } = await db
+    .from('game_profiles')
+    .update(payload)
+    .eq('id', user.id);
+
+  saving = false;
+
+  if (error) {
+    if (!silent) toast('Ошибка сохранения: ' + error.message, true);
+  } else if (!silent) {
+    toast('Сохранено');
   }
 }
 
-clickBtn.addEventListener('click', () => {
-  if (!user) return;
-
-  writeStoredPending(pending + 1);
-  render();
-  scheduleFlush();
-});
-
-saveBtn.addEventListener('click', flush);
+saveBtn.addEventListener('click', () => saveGame(false));
 
 nameForm.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if (!game || !user) return;
 
+  const name = nameInput.value.trim();
+
+  if (name.length < 2 || name.length > 24) {
+    toast('Имя должно быть от 2 до 24 символов', true);
+    return;
+  }
+
+  const { error } = await db
+    .from('game_profiles')
+    .update({ name, updated_at: new Date().toISOString() })
+    .eq('id', user.id);
+
+  if (error) {
+    toast(error.message, true);
+    return;
+  }
+
+  game.name = name;
+  renderScore();
+  toast('Имя сохранено');
+  loadTop();
+});
+
+resetBtn.addEventListener('click', async () => {
   if (!user) return;
+  if (!confirm('Точно сбросить весь прогресс?')) return;
 
-  try {
-    const { error } = await db.rpc('set_name', {
-      p_name: nameInput.value,
-    });
+  const { error } = await db.from('game_profiles').delete().eq('id', user.id);
 
-    if (error) {
-      throw error;
+  if (error) {
+    toast(error.message, true);
+    return;
+  }
+
+  await startGame();
+  toast('Прогресс сброшен');
+});
+
+window.addEventListener('pagehide', () => saveGame());
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveGame();
+});
+
+/* ---------- ЦИКЛЫ ---------- */
+
+function startLoops() {
+  stopLoops();
+
+  tickTimer = setInterval(() => {
+    if (!game) return;
+
+    const d = derived();
+    if (d.autoPower <= 0) return;
+
+    autoAcc += d.autoPower / 4;
+    const whole = Math.floor(autoAcc);
+
+    if (whole > 0) {
+      autoAcc -= whole;
+      game.clicks += whole;
+      game.total += whole;
+      renderScore();
+      renderShop();
+      checkAchievements();
     }
+  }, 250);
 
-    setStatus('Имя сохранено');
-    await loadTop();
-  } catch (error) {
-    setStatus(error.message || 'Не удалось сохранить имя', true);
-  }
-});
-
-window.addEventListener('pagehide', () => {
-  if (pending > 0) {
-    flush();
-  }
-});
-
-async function init() {
-  try {
-    setStatus('Вхожу...');
-    await ensureAuth();
-
-    setStatus('Загружаю профиль...');
-    await loadProfile();
-
-    await loadTop();
-    setInterval(loadTop, 10000);
-  } catch (error) {
-    setStatus(error.message || 'Ошибка загрузки', true);
-  }
+  saveTimer = setInterval(() => saveGame(), 5000);
+  topTimer = setInterval(loadTop, 10000);
 }
 
-init();
+function stopLoops() {
+  clearInterval(tickTimer);
+  clearInterval(saveTimer);
+  clearInterval(topTimer);
+  tickTimer = saveTimer = topTimer = null;
+}
+
+/* ---------- СТАРТ ИГРЫ ---------- */
+
+async function startGame() {
+  if (!user) return;
+
+  showGame();
+
+  const { error: upsertError } = await db
+    .from('game_profiles')
+    .upsert({ id: user.id }, { onConflict: 'id', ignoreDuplicates: true });
+
+  if (upsertError) {
+    toast('Ошибка создания профиля: ' + upsertError.message, true);
+    return;
+  }
+
+  const { data, error } = await db
+    .from('game_profiles')
+    .select('*')
+    .eq('id', user.id)
+    .maybeSingle();
+
+  if (error) {
+    toast('Ошибка загрузки профиля: ' + error.message, true);
+    return;
+  }
+
+  game = {
+    name: data?.name || 'Игрок',
+    clicks: Number(data?.clicks || 0),
+    total: Number(data?.total_clicks || 0),
+    upg_click: Number(data?.upg_click || 0),
+    upg_auto: Number(data?.upg_auto || 0),
+    upg_crit: Number(data?.upg_crit || 0),
+    achievements: Array.isArray(data?.achievements) ? data.achievements : [],
+  };
+
+  autoAcc = 0;
+
+  const lastSeen = data?.last_seen ? Date.parse(data.last_seen) : Date.now();
+  const elapsedSec = Math.min(Math.max(0, (Date.now() - lastSeen) / 1000), 7200);
+  const offline = Math.floor(elapsedSec * derived().autoPower);
+
+  if (offline > 0) {
+    game.clicks += offline;
+    game.total += offline;
+    toast(
+      `Пока тебя не было (${Math.round(elapsedSec / 60)} мин), автокликер принёс ${fmt(offline)} кликов`
+    );
+  }
+
+  nameInput.value = game.name;
+
+  renderAll();
+  checkAchievements(false);
+  startLoops();
+  loadTop();
+}
+
+function stopGame() {
+  stopLoops();
+  game = null;
+  showAuth();
+}
+
+/* ---------- ИНИЦИАЛИЗАЦИЯ ---------- */
+
+buildShop();
+
+db.auth.onAuthStateChange((_event, session) => {
+  setTimeout(() => {
+    if (session?.user) {
+      user = session.user;
+      if (!game) startGame();
+    } else {
+      user = null;
+      stopGame();
+    }
+  }, 0);
+});
+
+(async () => {
+  const { data } = await db.auth.getSession();
+
+  if (data.session?.user) {
+    user = data.session.user;
+    await startGame();
+  } else {
+    showAuth();
+  }
+})();

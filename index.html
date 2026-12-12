@@ -8,33 +8,99 @@
   </head>
 
   <body>
-    <main class="container">
-      <section class="card">
+    <!-- ЭКРАН ВХОДА -->
+    <div id="authScreen" class="center">
+      <form id="authForm" class="card auth-card">
         <h1>Supabase Clicker</h1>
-        <p class="subtitle">Версия для GitHub Pages</p>
+        <p class="subtitle" id="authTitle">Вход в игру</p>
 
-        <div class="score" id="score">0</div>
-        <div class="status" id="status">Загрузка...</div>
+        <input
+          id="emailInput"
+          type="email"
+          placeholder="Email"
+          autocomplete="email"
+          required
+        />
+        <input
+          id="passwordInput"
+          type="password"
+          placeholder="Пароль (мин. 6 символов)"
+          minlength="6"
+          autocomplete="current-password"
+          required
+        />
 
-        <button id="clickBtn" class="big">КЛИК</button>
-        <button id="saveBtn" class="secondary">Сохранить сейчас</button>
+        <button type="submit" class="big" id="authSubmit">Войти</button>
+        <button type="button" class="secondary" id="authToggle">
+          Нет аккаунта? Регистрация
+        </button>
 
-        <form id="nameForm">
-          <input
-            id="nameInput"
-            maxlength="24"
-            placeholder="Твоё имя"
-            autocomplete="off"
-          />
-          <button type="submit">Сохранить имя</button>
-        </form>
-      </section>
+        <div class="status" id="authStatus"></div>
+      </form>
+    </div>
 
-      <aside class="card">
-        <h2>Топ-10</h2>
-        <div id="top" class="top"></div>
-      </aside>
-    </main>
+    <!-- ЭКРАН ИГРЫ -->
+    <div id="gameScreen" hidden>
+      <main class="container">
+        <section class="card">
+          <div class="header-row">
+            <div>
+              <h1>Supabase Clicker</h1>
+              <p class="subtitle">Игрок: <span id="playerName">—</span></p>
+            </div>
+            <button id="logoutBtn" class="secondary small">Выйти</button>
+          </div>
+
+          <div class="score" id="score">0</div>
+          <div class="status">кликов на балансе</div>
+
+          <div class="stats-row">
+            <div class="stat"><b id="statPower">+1</b><span>за клик</span></div>
+            <div class="stat"><b id="statAuto">0/сек</b><span>автоклик</span></div>
+            <div class="stat"><b id="statCrit">0%</b><span>крит шанс</span></div>
+            <div class="stat"><b id="statTotal">0</b><span>всего заработано</span></div>
+          </div>
+
+          <div class="click-wrap">
+            <button id="clickBtn" class="big">КЛИК</button>
+            <div id="floatLayer" class="float-layer"></div>
+          </div>
+
+          <button id="saveBtn" class="secondary">Сохранить сейчас</button>
+
+          <form id="nameForm">
+            <input
+              id="nameInput"
+              maxlength="24"
+              placeholder="Никнейм"
+              autocomplete="off"
+            />
+            <button type="submit">Сменить имя</button>
+          </form>
+
+          <button id="resetBtn" class="danger">Сбросить прогресс</button>
+        </section>
+
+        <div class="side">
+          <aside class="card">
+            <h2>Магазин улучшений</h2>
+            <div id="shopList" class="shop"></div>
+          </aside>
+
+          <aside class="card">
+            <h2>Ачивки</h2>
+            <div id="achList" class="ach-grid"></div>
+          </aside>
+
+          <aside class="card">
+            <h2>Топ-10</h2>
+            <div id="topList" class="top"></div>
+          </aside>
+        </div>
+      </main>
+    </div>
+
+    <div id="toasts" class="toast-wrap"></div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
     <script src="app.js"></script>

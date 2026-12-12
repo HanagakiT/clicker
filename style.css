@@ -19,8 +19,21 @@ body {
     sans-serif;
 }
 
+.center {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px 16px;
+}
+
+.auth-card {
+  width: min(440px, 100%);
+  display: grid;
+  gap: 12px;
+}
+
 .container {
-  width: min(1100px, calc(100% - 32px));
+  width: min(1200px, calc(100% - 32px));
   margin: 0 auto;
   padding: 32px 0;
   display: grid;
@@ -28,11 +41,16 @@ body {
   grid-template-columns: 1fr;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 980px) {
   .container {
-    grid-template-columns: 1.2fr 0.8fr;
+    grid-template-columns: 1.15fr 0.85fr;
     align-items: start;
   }
+}
+
+.side {
+  display: grid;
+  gap: 20px;
 }
 
 .card {
@@ -54,23 +72,61 @@ h2 {
   color: #94a3b8;
 }
 
+.header-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
 .score {
-  margin: 28px 0 8px;
-  font-size: 72px;
+  margin: 24px 0 4px;
+  font-size: 68px;
   font-weight: 900;
   text-align: center;
   line-height: 1;
 }
 
 .status {
-  min-height: 22px;
+  min-height: 20px;
   text-align: center;
   color: #94a3b8;
-  margin-bottom: 18px;
+  margin-bottom: 14px;
 }
 
 .status.error {
   color: #f87171;
+}
+
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 520px) {
+  .stats-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.stat {
+  background: rgba(2, 6, 23, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  padding: 10px 6px;
+  text-align: center;
+}
+
+.stat b {
+  display: block;
+  font-size: 17px;
+}
+
+.stat span {
+  color: #94a3b8;
+  font-size: 11px;
 }
 
 button {
@@ -95,7 +151,7 @@ button {
 }
 
 .big:active {
-  transform: scale(0.99);
+  transform: scale(0.98);
 }
 
 .secondary {
@@ -111,8 +167,28 @@ button {
   background: rgba(255, 255, 255, 0.06);
 }
 
+.secondary.small {
+  width: auto;
+  margin-top: 0;
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+.danger {
+  width: 100%;
+  margin-top: 12px;
+  padding: 12px 16px;
+  background: rgba(248, 113, 113, 0.12);
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  color: #fca5a5;
+}
+
+.danger:hover {
+  background: rgba(248, 113, 113, 0.2);
+}
+
 form {
-  margin-top: 24px;
+  margin-top: 16px;
   display: grid;
   gap: 10px;
 }
@@ -143,6 +219,116 @@ form button:hover {
   background: #67e8f9;
 }
 
+/* кликер и летящие цифры */
+.click-wrap {
+  position: relative;
+}
+
+.float-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.float-num {
+  position: absolute;
+  top: 10px;
+  font-weight: 800;
+  font-size: 20px;
+  color: #a5f3fc;
+  animation: floatUp 0.9s ease-out forwards;
+}
+
+.float-num.crit {
+  color: #fbbf24;
+  font-size: 28px;
+}
+
+@keyframes floatUp {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-90px) scale(1.15);
+  }
+}
+
+/* магазин */
+.shop {
+  margin-top: 16px;
+  display: grid;
+  gap: 10px;
+}
+
+.shop-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px;
+  border-radius: 14px;
+  background: rgba(2, 6, 23, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.shop-info {
+  display: grid;
+  gap: 2px;
+}
+
+.shop-info small {
+  color: #94a3b8;
+}
+
+.shop-item button {
+  padding: 10px 14px;
+  background: #22d3ee;
+  color: #020617;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.shop-item button:hover {
+  background: #67e8f9;
+}
+
+.shop-item button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* ачивки */
+.ach-grid {
+  margin-top: 16px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.ach {
+  display: grid;
+  gap: 4px;
+  padding: 10px;
+  border-radius: 12px;
+  background: rgba(2, 6, 23, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  opacity: 0.45;
+}
+
+.ach small {
+  color: #94a3b8;
+}
+
+.ach.unlocked {
+  opacity: 1;
+  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.08);
+}
+
+/* топ */
 .top {
   margin-top: 16px;
   display: grid;
@@ -163,4 +349,35 @@ form button:hover {
 .empty {
   color: #94a3b8;
   padding: 10px 0;
+}
+
+/* тосты */
+.toast-wrap {
+  position: fixed;
+  bottom: 20px;
+  right: 20px;
+  display: grid;
+  gap: 8px;
+  z-index: 50;
+}
+
+.toast {
+  max-width: 340px;
+  background: #0f172a;
+  border: 1px solid rgba(34, 211, 238, 0.35);
+  padding: 12px 16px;
+  border-radius: 14px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  animation: toastIn 0.25s ease;
+}
+
+.toast.error {
+  border-color: rgba(248, 113, 113, 0.5);
+}
+
+@keyframes toastIn {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
 }
