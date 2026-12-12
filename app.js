@@ -1,51 +1,58 @@
-const SUPABASE_URL = 'https://gsznugjqimoncascpczt.supabase.co';
-const SUPABASE_ANON_KEY = 'sb_publishable_SJd7YxlBOY5K2SxnnWchwA_33mCcaIx';
+console.log('Clicker build: v2 (auth + shop)');
 
-const statusAuthEl = document.getElementById('authStatus');
+const SUPABASE_URL = 'https://YOUR_PROJECT.supabase.co';
+const SUPABASE_ANON_KEY = 'YOUR_ANON_KEY';
+
+function requireEl(id) {
+  const el = document.getElementById(id);
+  if (!el) {
+    throw new Error(
+      'В index.html нет элемента #' + id + '. Обнови index.html полностью и сбрось кеш (Ctrl+F5).'
+    );
+  }
+  return el;
+}
 
 if (!window.supabase) {
-  statusAuthEl.textContent = 'Не загрузился Supabase CDN';
-  throw new Error('Supabase CDN not loaded');
+  throw new Error('Supabase CDN не загрузился');
 }
 
 if (
   SUPABASE_URL.includes('YOUR_PROJECT') ||
   SUPABASE_ANON_KEY.includes('YOUR_ANON_KEY')
 ) {
-  statusAuthEl.textContent = 'Вставь SUPABASE_URL и SUPABASE_ANON_KEY в app.js';
-  throw new Error('Supabase config is empty');
+  throw new Error('Вставь SUPABASE_URL и SUPABASE_ANON_KEY в app.js');
 }
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-const $ = (id) => document.getElementById(id);
+const authScreen = requireEl('authScreen');
+const gameScreen = requireEl('gameScreen');
+const authForm = requireEl('authForm');
+const authTitle = requireEl('authTitle');
+const authSubmit = requireEl('authSubmit');
+const authToggle = requireEl('authToggle');
+const authStatusEl = requireEl('authStatus');
+const emailInput = requireEl('emailInput');
+const passwordInput = requireEl('passwordInput');
 
-const authScreen = $('authScreen');
-const gameScreen = $('gameScreen');
-const authForm = $('authForm');
-const authTitle = $('authTitle');
-const authSubmit = $('authSubmit');
-const authToggle = $('authToggle');
-const emailInput = $('emailInput');
-const passwordInput = $('passwordInput');
-
-const scoreEl = $('score');
-const playerNameEl = $('playerName');
-const statPower = $('statPower');
-const statAuto = $('statAuto');
-const statCrit = $('statCrit');
-const statTotal = $('statTotal');
-const clickBtn = $('clickBtn');
-const floatLayer = $('floatLayer');
-const saveBtn = $('saveBtn');
-const nameForm = $('nameForm');
-const nameInput = $('nameInput');
-const resetBtn = $('resetBtn');
-const logoutBtn = $('logoutBtn');
-const shopList = $('shopList');
-const achList = $('achList');
-const topList = $('topList');
-const toasts = $('toasts');
+const scoreEl = requireEl('score');
+const playerNameEl = requireEl('playerName');
+const statPower = requireEl('statPower');
+const statAuto = requireEl('statAuto');
+const statCrit = requireEl('statCrit');
+const statTotal = requireEl('statTotal');
+const clickBtn = requireEl('clickBtn');
+const floatLayer = requireEl('floatLayer');
+const saveBtn = requireEl('saveBtn');
+const nameForm = requireEl('nameForm');
+const nameInput = requireEl('nameInput');
+const resetBtn = requireEl('resetBtn');
+const logoutBtn = requireEl('logoutBtn');
+const shopList = requireEl('shopList');
+const achList = requireEl('achList');
+const topList = requireEl('topList');
+const toasts = requireEl('toasts');
 
 const UPGRADES = [
   {
@@ -131,8 +138,8 @@ function toast(text, isError = false) {
 }
 
 function setAuthStatus(text, isError = false) {
-  statusAuthEl.textContent = text;
-  statusAuthEl.className = isError ? 'status error' : 'status';
+  authStatusEl.textContent = text;
+  authStatusEl.className = isError ? 'status error' : 'status';
 }
 
 function showAuth() {
@@ -226,8 +233,8 @@ function buildShop() {
 function renderShop() {
   for (const u of UPGRADES) {
     const count = game[u.field];
-    const btn = $('buy-' + u.id);
-    const cnt = $('count-' + u.id);
+    const btn = document.getElementById('buy-' + u.id);
+    const cnt = document.getElementById('count-' + u.id);
 
     cnt.textContent = 'Куплено: ' + count + (u.max ? ' / ' + u.max : '');
 

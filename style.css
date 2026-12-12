@@ -2,6 +2,11 @@
   box-sizing: border-box;
 }
 
+/* ВАЖНО: display:grid не должен перебивать атрибут hidden */
+[hidden] {
+  display: none !important;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -193,6 +198,11 @@ form {
   gap: 10px;
 }
 
+.auth-card form,
+form.auth-card {
+  margin-top: 0;
+}
+
 input {
   width: 100%;
   border: 1px solid rgba(255, 255, 255, 0.12);
@@ -377,7 +387,7 @@ form button:hover {
 
 @keyframes toastIn {
   from {
-    transform: translateY(8px);
+    transform: translateY(8px); 
     opacity: 0;
   }
 }
