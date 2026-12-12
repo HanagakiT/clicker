@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Supabase Clicker</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+
+  <body>
+    <main class="container">
+      <section class="card">
+        <h1>Supabase Clicker</h1>
+        <p class="subtitle">Версия для GitHub Pages</p>
+
+        <div class="score" id="score">0</div>
+        <div class="status" id="status">Загрузка...</div>
+
+        <button id="clickBtn" class="big">КЛИК</button>
+        <button id="saveBtn" class="secondary">Сохранить сейчас</button>
+
+        <form id="nameForm">
+          <input
+            id="nameInput"
+            maxlength="24"
+            placeholder="Твоё имя"
+            autocomplete="off"
+          />
+          <button type="submit">Сохранить имя</button>
+        </form>
+      </section>
+
+      <aside class="card">
+        <h2>Топ-10</h2>
+        <div id="top" class="top"></div>
+      </aside>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
