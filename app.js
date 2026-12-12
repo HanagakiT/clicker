@@ -1,5 +1,5 @@
-const SUPABASE_URL = 'https://YOUR_PROJECT.supabase.co';
-const SUPABASE_ANON_KEY = 'YOUR_ANON_KEY';
+const SUPABASE_URL = 'https://gsznugjqimoncascpczt.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_SJd7YxlBOY5K2SxnnWchwA_33mCcaIx';
 
 const statusEl = document.getElementById('status');
 
